@@ -1,10 +1,6 @@
-#[allow(unused_imports)]
 use std::env;
-#[allow(unused_imports)]
 use std::fs;
-#[allow(unused_imports)]
 use std::io::{self, Read};
-#[allow(unused_imports)]
 use std::path::Path;
 
 use clap::Parser;
@@ -35,7 +31,6 @@ fn init() {
     fs::create_dir(".git/objects").unwrap();
     fs::create_dir(".git/refs").unwrap();
     fs::write(".git/HEAD", "ref: refs/heads/main\n").unwrap();
-    println!("Initialized git directory")
 }
 
 fn cat_file(sha: &str) {
@@ -48,6 +43,6 @@ fn cat_file(sha: &str) {
 
     decoder.read_to_end(&mut decompressed_data).expect("Failed to decompress data");
 
-    let content = String::from_utf8_lossy(&decompressed_data[11..]); // Skip "blob <size>\0"
-    print!("{}", content); // Print content without a trailing newline
+    let content = String::from_utf8_lossy(&decompressed_data[11..]);
+    print!("{}", content);
 }
