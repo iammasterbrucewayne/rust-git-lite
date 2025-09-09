@@ -27,9 +27,8 @@ fn main() {
 }
 
 fn init() {
-    fs::create_dir(".git").unwrap();
-    fs::create_dir(".git/objects").unwrap();
-    fs::create_dir(".git/refs").unwrap();
+    fs::create_dir_all(".git/objects").unwrap();
+    fs::create_dir_all(".git/refs").unwrap();
     fs::write(".git/HEAD", "ref: refs/heads/main\n").unwrap();
 }
 
@@ -42,7 +41,17 @@ fn cat_file(sha: &str) {
     let mut decompressed_data = Vec::new();
 
     decoder.read_to_end(&mut decompressed_data).expect("Failed to decompress data");
-
-    let content = String::from_utf8_lossy(&decompressed_data[11..]);
+    
+    let content_start_idx = find_blob_content_start(&decompressed_data);
+    let content = String::from_utf8_lossy(&decompressed_data[content_start_idx..]);
     print!("{}", content);
+}
+
+fn find_blob_content_start(decompressed_data: &[u8]) -> usize {
+    const PREFIX_SIZE: usize = 11; // "blob <size>\0" is 11 bytes
+    // Check against the expected prefix, otherwise return safe default
+    if decompressed_data.starts_with(b"blob ") {
+        return PREFIX_SIZE; // Return starting index for blob content
+    }
+    0 // In case of unexpected data, start from the beginning (should not happen)
 }
