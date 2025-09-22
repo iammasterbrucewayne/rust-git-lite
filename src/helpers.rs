@@ -70,6 +70,21 @@ pub fn ls_tree(args: ListTreeArgs) -> Result<()> {
 	let path = get_path_from_hash(&args.tree_sha)?;
 	let content = zlib_decode(&path)?;
 	ensure_object_header_type(&content, "tree")?;
-	dbg!(content);
+	let content = strip_header(&content).context("strip header from decoded content")?;
+	let entries = content.lines();
+	let entries = entries.for_each(|line| {
+	let split: Vec<&str> = line.split("\0").collect();
+	// TODO: add check for malformed content - expected:
+	// The entries in the tree object should look like this:
+	//
+	// ```
+    // 40000 dir1 <tree_sha_1>
+    // 40000 dir2 <tree_sha_2>
+    // 100644 file1 <blob_sha_1>
+    // ```
+
+    println!(format!("{:?}", split));
+
+	});
 	Ok(())
 }
