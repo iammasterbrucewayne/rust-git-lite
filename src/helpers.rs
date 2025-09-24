@@ -1,7 +1,7 @@
 use crate::{
 	commands::{CatFileArgs, HashObjectArgs, ListTreeArgs},
 	types::ObjectId,
-	utils::{ensure_object_header_type, get_path_from_hash, strip_header, zlib_decode},
+	utils::{ensure_object_header_type, get_path_from_hash, parse_content_raw_bytes, strip_header, zlib_decode},
 };
 use anyhow::{Context, Result};
 use flate2::{write::ZlibEncoder, Compression};
@@ -72,9 +72,7 @@ pub fn hash_object(args: HashObjectArgs) -> Result<()> {
 pub fn ls_tree(args: ListTreeArgs) -> Result<()> {
 	let path = get_path_from_hash(&args.tree_sha)?;
 	let content = zlib_decode(&path)?;
-	let content = String::from_utf8(content).with_context(|| {
-		format!("convert decoded content to string using utf8 at {}", path.display())
-	})?;
+	parse_content_raw_bytes(&content)?;
 
 	// ensure_object_header_type(&content, "tree")?;
 	// let content = strip_header(&content).context("strip header from decoded content")?;
