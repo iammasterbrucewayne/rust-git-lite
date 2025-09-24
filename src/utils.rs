@@ -1,7 +1,11 @@
-use crate::types::ObjectId;
-use anyhow::{Context, Result};
+use crate::types::{Header, ObjectId, ObjectType};
+use anyhow::{ensure, Context, Result};
 use flate2::read::ZlibDecoder;
-use std::{fs, io::Read, path::PathBuf};
+use std::{
+	fs,
+	io::{BufRead, Read},
+	path::PathBuf,
+};
 
 /// Checks if provided string slice is a valid SHA-1 hash.
 pub fn ensure_valid_sha1(s: &str) -> Result<()> {
@@ -55,13 +59,36 @@ pub fn strip_header(content: &String) -> Result<String> {
 	Ok(content.clone().split_off(nul_pos + 1))
 }
 
-/// TODO: add documentation
+/// Ensures that object header is of `expected_type`. Returns `Ok(())` if it is, else bails using
+/// `anyhow::bail`.
 pub fn ensure_object_header_type(content: &String, expected_type: &str) -> Result<()> {
 	// TODO: change content type to `&str`
 	if !content.starts_with(expected_type) {
 		anyhow::bail!("not a tree object: header doesn't start with `tree` keyword")
 	}
 	Ok(())
+}
+
+/// Parses `&[u8]` slice into a tuple (`Header`, `Vec<u8>`)
+pub fn parse_content_raw_bytes(bytes: &[u8]) -> Result<(Header, Vec<u8>)> {
+	let mut content_iter = bytes.split(|b| b == &0);
+	let Ok(header_string) =
+		String::from_utf8(content_iter.next().context("extract header from raw bytes")?.to_vec())
+	else {
+		anyhow::bail!("failed to parse header from input")
+	};
+
+	let mut header_iter = header_string.split_whitespace();
+	// TODO: ensure size matches actual content size
+	let object_type = header_iter.next().context("get object type from header")?.parse()?;
+	let size = header_iter.next().context("get object size from header")?.parse()?;
+
+	let header = Header::new(object_type, size);
+
+	ensure!(header_iter.next().is_none());
+
+	let content: Vec<&[u8]> = content_iter.collect();
+	Ok((header, content.join(&0)))
 }
 
 #[cfg(test)]
