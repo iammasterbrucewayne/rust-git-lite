@@ -1,12 +1,15 @@
 use crate::{
 	commands::{CatFileArgs, HashObjectArgs, ListTreeArgs},
 	types::ObjectId,
-	utils::{ensure_object_header_type, get_path_from_hash, strip_header, zlib_decode},
+	utils::{
+		ensure_object_header_type, get_path_from_hash, parse_content_raw_bytes, strip_header,
+		zlib_decode,
+	},
 };
-use anyhow::{Context, Result};
+use anyhow::{ensure, Context, Result};
 use flate2::{write::ZlibEncoder, Compression};
 use sha1::{Digest, Sha1};
-use std::{fs, io::Write, path::PathBuf};
+use std::{fs, io::{BufRead, Read, Write}, path::PathBuf};
 
 /// Initializes a Git repository if one doesn't exist already.
 pub fn init() -> Result<()> {
@@ -72,9 +75,59 @@ pub fn hash_object(args: HashObjectArgs) -> Result<()> {
 pub fn ls_tree(args: ListTreeArgs) -> Result<()> {
 	let path = get_path_from_hash(&args.tree_sha)?;
 	let content = zlib_decode(&path)?;
-	let content = String::from_utf8(content).with_context(|| {
-		format!("convert decoded content to string using utf8 at {}", path.display())
-	})?;
+	let (header, bytes) = parse_content_raw_bytes(&content)?;
+
+	// TODO: update `Header` to implement method for checking type like:
+	// `.is_blob()` or `.is_tree()`
+
+	let mut entries_raw: Vec<(Vec<u8>, Vec<u8>, Vec<u8>)> = vec![];
+
+	let mut mode: Vec<u8> = vec![];
+	let mut name: Vec<u8> = vec![];
+	let mut sha: Vec<u8> = vec![];
+
+	let mut mode_complete = false;
+	let mut name_complete = false;
+	let mut sha_complete = false;
+
+	for b in bytes {
+	    if b == b' ' {
+			mode_complete = true;
+		}
+		if b == 0 {
+            name_complete = true;
+		}
+		if !mode_complete {
+		    mode.push(b);
+			break;
+		}
+		if !name_complete {
+		    name.push(b);
+			break;
+		}
+		if !sha_complete {
+		    sha.push(b);
+			if sha.len() == 20 {
+                break;
+			}
+		}
+        entries_raw.push((mode.clone(), name.clone(), sha.clone()));
+        mode.clear();
+        name.clear();
+        sha.clear();
+	    mode_complete = false;
+		name_complete = false;
+		sha_complete = false;
+
+	}
+
+	for entry in entries_raw {
+        eprintln!("{:?}", entry);
+    	let mode = String::from_utf8(entry.0.clone());
+    	let name = String::from_utf8(entry.1.clone());
+    	let sha = &entry.2;
+    	eprintln!("{} {} {:x?}", mode.unwrap(), name.unwrap(), sha);
+	}
 
 	// ensure_object_header_type(&content, "tree")?;
 	// let content = strip_header(&content).context("strip header from decoded content")?;
