@@ -55,12 +55,20 @@ pub fn strip_header(content: &String) -> Result<String> {
 	Ok(content.clone().split_off(nul_pos + 1))
 }
 
-/// TODO: add documentation
+/// Ensures that object header is of `expected_type`. Returns `Ok(())` if it is, else bails using
+/// `anyhow::bail`.
 pub fn ensure_object_header_type(content: &String, expected_type: &str) -> Result<()> {
 	// TODO: change content type to `&str`
 	if !content.starts_with(expected_type) {
 		anyhow::bail!("not a tree object: header doesn't start with `tree` keyword")
 	}
+	Ok(())
+}
+
+/// Parses `&[u8]` slice into a tuple (`Header`, )
+pub fn parse_content_raw_bytes(bytes: &[u8]) -> Result<()> {
+	let x = bytes.split_first();
+	eprintln!("{:?}", x);
 	Ok(())
 }
 
