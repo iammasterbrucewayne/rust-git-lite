@@ -1,4 +1,8 @@
-use std::{fmt::Display, ops::Deref};
+use std::{fmt::Display, ops::Deref, str::FromStr};
+
+use strum_macros::Display;
+
+use crate::errors;
 
 /// A wrapper around a Git object ID (hash).
 ///
@@ -42,12 +46,25 @@ impl Display for ObjectId {
 }
 
 /// Available Git object types
-#[derive(Debug)]
+#[derive(Debug, Display)]
+#[strum(serialize_all = "snake_case")]
 pub enum ObjectType {
 	/// Blob objects store the raw content of a file.
 	Blob,
-	/// Tree objects store the directory structure of a Git repository.
+	/// Tree objects store the directory structure of a Git repository.	
 	Tree,
+}
+
+impl FromStr for ObjectType {
+    type Err = errors::Object;
+    
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "blob" => Ok(Self::Blob),
+            "tree" => Ok(Self::Tree),
+            _ => Err(errors::Object::ParseObjectTypeError)
+        }
+    }
 }
 
 /// Metadata that is prepended to Git objects before compression.
@@ -56,6 +73,16 @@ pub struct Header {
 	pub object_type: ObjectType,
 	/// The size of the raw (uncompressed) content in bytes.
 	pub size: usize,
+}
+
+impl Header {
+    /// Create a new `Header` instance
+    pub fn new(object_type: ObjectType, size: usize) -> Self {
+        Self {
+            object_type,
+            size
+        }
+    }
 }
 
 /// Blobs store the raw content of a file within a Git repository. Blobs are "content-addressable,"
