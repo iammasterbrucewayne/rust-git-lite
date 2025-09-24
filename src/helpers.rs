@@ -1,12 +1,15 @@
 use crate::{
 	commands::{CatFileArgs, HashObjectArgs, ListTreeArgs},
 	types::ObjectId,
-	utils::{ensure_object_header_type, get_path_from_hash, strip_header, zlib_decode},
+	utils::{
+		ensure_object_header_type, get_path_from_hash, parse_content_raw_bytes, strip_header,
+		zlib_decode,
+	},
 };
-use anyhow::{Context, Result};
+use anyhow::{ensure, Context, Result};
 use flate2::{write::ZlibEncoder, Compression};
 use sha1::{Digest, Sha1};
-use std::{fs, io::Write, path::PathBuf};
+use std::{fs, io::{BufRead, Read, Write}, path::PathBuf};
 
 /// Initializes a Git repository if one doesn't exist already.
 pub fn init() -> Result<()> {
@@ -72,9 +75,43 @@ pub fn hash_object(args: HashObjectArgs) -> Result<()> {
 pub fn ls_tree(args: ListTreeArgs) -> Result<()> {
 	let path = get_path_from_hash(&args.tree_sha)?;
 	let content = zlib_decode(&path)?;
-	let content = String::from_utf8(content).with_context(|| {
-		format!("convert decoded content to string using utf8 at {}", path.display())
-	})?;
+	let (header, bytes) = parse_content_raw_bytes(&content)?;
+
+	// TODO: update `Header` to implement method for checking type like:
+	// `.is_blob()` or `.is_tree()`
+
+	let mut entries_raw: Vec<(Vec<u8>, Vec<u8>, Vec<u8>)> = vec![];
+
+	let mut i = 0usize;
+	while i < bytes.len() {
+	    let rel_space = bytes[i..].iter().position(|&b| b == b' ').context("get rel_space")?;
+		let mode_end = i + rel_space;
+		let mode = bytes[i..mode_end].to_vec();
+
+		let rel_nul = bytes[mode_end + 1..].iter().position(|&b| b == 0).context("get rel_nul")?;
+		let name_end = mode_end + 1 + rel_nul;
+		let name = bytes[mode_end + 1..name_end].to_vec();
+
+		let sha_start = name_end + 1;
+		let sha_end = name_end + 1 + 20;
+
+		let sha = bytes[sha_start..sha_end].to_vec();
+
+		entries_raw.push((mode, name, sha));
+
+		i = sha_end;
+	}
+
+	for (mode, name, sha) in entries_raw {
+	let name = String::from_utf8(name).unwrap();
+    	if args.name_only {
+         println!("{}", name);
+     } else {
+         let mode = String::from_utf8(mode).unwrap();
+         println!("{} {} {:x?}", mode, name, &sha)
+         
+     }
+	}
 
 	// ensure_object_header_type(&content, "tree")?;
 	// let content = strip_header(&content).context("strip header from decoded content")?;

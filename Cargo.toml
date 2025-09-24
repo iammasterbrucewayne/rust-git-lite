@@ -12,4 +12,6 @@ clap = { version = "4.5.47", features = ["derive"] }
 flate2 = "1.0.34"                                # compression
 log = "0.4.28"
 sha1 = "0.10.6"
+strum = "0.27.2"
+strum_macros = "0.27.2"
 thiserror = "1.0.38"                             # error handling
