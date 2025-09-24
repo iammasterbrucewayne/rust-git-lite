@@ -1,9 +1,12 @@
 use crate::{
 	commands::{CatFileArgs, HashObjectArgs, ListTreeArgs},
 	types::ObjectId,
-	utils::{ensure_object_header_type, get_path_from_hash, strip_header, zlib_decode},
+	utils::{
+		ensure_object_header_type, get_path_from_hash, parse_content_raw_bytes, strip_header,
+		zlib_decode,
+	},
 };
-use anyhow::{Context, Result};
+use anyhow::{ensure, Context, Result};
 use flate2::{write::ZlibEncoder, Compression};
 use sha1::{Digest, Sha1};
 use std::{fs, io::Write, path::PathBuf};
@@ -72,10 +75,15 @@ pub fn hash_object(args: HashObjectArgs) -> Result<()> {
 pub fn ls_tree(args: ListTreeArgs) -> Result<()> {
 	let path = get_path_from_hash(&args.tree_sha)?;
 	let content = zlib_decode(&path)?;
-	let content = String::from_utf8(content).with_context(|| {
-		format!("convert decoded content to string using utf8 at {}", path.display())
-	})?;
+	let (header, bytes) = parse_content_raw_bytes(&content)?;
 
+	// TODO: update `Header` to implement method for checking type like:
+	// `.is_blob()` or `.is_tree()`
+
+	let mut entries_iter = bytes.split(|b| b == &b'\n');
+	
+	eprintln!("{}", String::from_utf8(entries_iter.next().context("entry")?.to_vec()).context("context")?);
+	
 	// ensure_object_header_type(&content, "tree")?;
 	// let content = strip_header(&content).context("strip header from decoded content")?;
 	// let entries = content.lines();
