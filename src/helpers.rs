@@ -128,7 +128,7 @@ pub fn ls_tree(args: ListTreeArgs) -> Result<()> {
 pub fn write_tree(args: WriteTreeArgs) -> Result<()> {
 	let current_dir = current_dir().context("get current directory")?;
 	let path = args.path.unwrap_or(current_dir);
-	let mut buf = std::io::BufWriter::new(Vec::new());
+	let mut buf = Vec::new();
 	// TODO: use walkdir for cleaner traversal
 	for entry in fs::read_dir(path)? {
 		let path = entry?.path();
@@ -180,9 +180,10 @@ pub fn write_tree(args: WriteTreeArgs) -> Result<()> {
 		}
 	}
 
-	let size = buf.buffer().len();
+	let size = buf.len();
+	buf.sort();
 	let header = format!("tree {size}\0");
-	let contents = [header.as_bytes(), buf.buffer()].concat();
+	let contents = [header.as_bytes(), &buf].concat();
 	let sha1_digest = Sha1::digest(&contents);
 	let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
 	encoder.write_all(&contents).context("write contents to encoder buffer")?;
