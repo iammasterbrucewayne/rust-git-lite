@@ -120,6 +120,7 @@ pub fn write_tree(path: Option<PathBuf>) -> Result<()> {
 	let path = path.unwrap_or(current_dir);
 	println!("received write-tree command at {}", path.display());
 	let buf = std::io::BufWriter::new(Vec::new());
+	let mut contents = String::new();
 	// TODO: use walkdir for cleaner traversal
 	for entry in fs::read_dir(path)? {
 		let path = entry?.path();
@@ -129,15 +130,23 @@ pub fn write_tree(path: Option<PathBuf>) -> Result<()> {
 		}
 		if path.is_dir() {
 			let _ = write_tree(Some(path));
-		} else if path.is_symlink() {
-			let file_hash = hash_object(HashObjectArgs::new(true, path, true))?;
-			let mode = "120000";
-		} else if path.is_executable() {
-			let file_hash = hash_object(HashObjectArgs::new(true, path, true))?;
-			let mode = "100755";
-		} else if path.is_file() {
-			let file_hash = hash_object(HashObjectArgs::new(true, path, true))?;
-			let mode = "100644";
+		} else {
+			let mut mode = String::new();
+			if path.is_symlink() {
+				mode = String::from("120000");
+			} else if path.is_executable() {
+				mode = String::from("100755");
+			} else if path.is_file() {
+				mode = String::from("100644");
+			}
+
+			let file_hash = hash_object(HashObjectArgs::new(true, path.clone(), true))?;
+			let name = path
+				.file_name()
+				.with_context(|| format!("reading file_name at: {}", path.display()))?;
+			let append_content = format!("{mode} {}\0{file_hash}", name.display());
+			contents.push_str(&append_content);
+			println!("contents:\n{}", contents);
 		}
 	}
 	Ok(())
